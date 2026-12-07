@@ -2,7 +2,7 @@
 
 I tried to replace the closed model with a small open model, Qwen3-1.7B, running on this laptop. It does not pass. The open model answers in the right shape, but the step that decides which found documents count as evidence gets about half of them wrong, and on this laptop's CPU one case takes around half an hour. I fine-tuned that one step on a free cloud GPU: at rank 4 it went from 0.49 to about 0.6 agreement with the closed model, short of the 0.85 I set before training.
 
-Loom video: [ČEKA]
+Loom video: https://www.loom.com/share/883745ff924b4b7a9d746a2fa838651c
 
 ## Where each deliverable is
 
