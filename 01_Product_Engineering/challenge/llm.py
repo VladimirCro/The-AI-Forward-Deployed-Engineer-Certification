@@ -29,7 +29,10 @@ THINKING = os.getenv("LLM_THINKING")
 MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "16000"))
 # A gateway hiccup (429, 5xx) should not fail a whole assessment. LiteLLM retries only those.
 NUM_RETRIES = 2
-TIMEOUT = 300
+# A model on this laptop's CPU needs minutes for one long assessment; the gateway never does.
+TIMEOUT = int(os.getenv("LLM_TIMEOUT", "300"))
+# Qwen3 in Ollama thinks before every answer unless told not to; LiteLLM sends "none" as think=false.
+REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT")
 
 SYSTEM_PROMPT = os.getenv(
     "SYSTEM_PROMPT",
@@ -56,6 +59,8 @@ def stream_reply(message: str, history: list[dict] | None = None):
         kwargs["extra_headers"] = EXTRA_HEADERS
     if THINKING:
         kwargs["extra_body"] = {"thinking": {"type": THINKING}}
+    if REASONING_EFFORT:
+        kwargs["reasoning_effort"] = REASONING_EFFORT
 
     reply = ""
     for chunk in completion(**kwargs):
@@ -98,4 +103,6 @@ def chat_with_tools(messages: list[dict], tools: list[dict]):
         kwargs["extra_headers"] = EXTRA_HEADERS
     if THINKING:
         kwargs["extra_body"] = {"thinking": {"type": THINKING}}
+    if REASONING_EFFORT:
+        kwargs["reasoning_effort"] = REASONING_EFFORT
     return completion(**kwargs).choices[0].message
