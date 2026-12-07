@@ -1,0 +1,24 @@
+{
+  "name": "qwen3-1.7b-document-labels-r4",
+  "base_model": "Qwen/Qwen3-1.7B",
+  "base_licence": "apache-2.0",
+  "base_revision": "",
+  "rank": 4,
+  "alpha": 8,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "base_layers": 28,
+  "base_hidden": 2048,
+  "base_architecture": "Qwen3ForCausalLM",
+  "data_path": "use_case/data/tc8_labels_train.jsonl",
+  "data_rows": 40,
+  "data_sha256": "5f7dc2bacfd8f4b2d6337ce7ead22d91",
+  "data_notes": "Synthetic rows labelled by the closed model through the app's own classify_documents; the 46 rows that answer an eval case are left out; thinking off in the chat template.",
+  "eval_harness": "08_Fine_Tuning/challenge/make_colab.py, label accuracy against the closed model",
+  "eval_baseline": 0.486,
+  "eval_candidate": 0.593,
+  "trained_at": "2026-12-07, Kaggle T4",
+  "notes": "Labels each found document as supports, contradicts or neutral (classify_documents). Eval: agreement with the closed model's labels on 20 held-out examples, 140 documents. The sweep trained the same rank once before and scored 0.621; the difference is run to run noise."
+}
