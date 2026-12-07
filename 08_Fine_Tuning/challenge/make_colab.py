@@ -146,22 +146,12 @@ except ImportError:
     print("Not on Colab: download tc8_rank_sweep.zip from the Output panel on the right.")'''
 
 
-def rank4_only(code: str) -> str:
-    """The same code for rank 4 alone, skipping the two base-model scores the sweep already has, with a link at the end."""
-    code = code.replace("RANKS = [4, 8, 16]", "RANKS = [4]")
-    code = code.replace('results.append(score(base, "prompted, no training"))', "pass  # scored in the full sweep: 0.486")
-    code = code.replace('results.append(score_thinking(base, "prompted, thinking on"))', "pass  # scored in the full sweep: 0.636")
-    code = code.replace('base = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16).to("cuda")\n', "base = None\n")
-    start, end = code.index("try:\n    from google.colab"), len(code)
-    return code[:start] + 'from IPython.display import FileLink\nFileLink("tc8_rank_sweep.zip")'
-
-
 def main() -> None:
     read = lambda path: [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     train = [{"messages": e["messages"]} for e in read(DATA / "tc8_labels_train.jsonl")]
     test = [{"messages": e["messages"]} for e in read(DATA / "tc8_labels_test.jsonl")]
     cells = [SETUP, DATA_CELL.format(train=json.dumps(train, ensure_ascii=False), test=json.dumps(test, ensure_ascii=False)),
-             "import os; os.makedirs('out', exist_ok=True)\n" + (rank4_only(CODE) if "--rank4" in sys.argv else CODE)]
+             "import os; os.makedirs('out', exist_ok=True)\n" + CODE]
     notebook = {"nbformat": 4, "nbformat_minor": 5,
                 "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4"}, "kernelspec": {"name": "python3", "display_name": "Python 3"}},
                 "cells": [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": source} for source in cells]}

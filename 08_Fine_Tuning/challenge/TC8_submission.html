@@ -53,7 +53,7 @@ td.num,th.num{text-align:right}
 <p class="sub">Week 8, Fine-Tuning.</p>
 
 <h2 id="summary">Summary</h2>
-<p>I tried to replace the closed model with a small open model, Qwen3-1.7B, running on this laptop. It does not pass. The open model answers in the right shape, but the step that decides which found documents count as evidence gets about half of them wrong, and on this laptop's CPU one case takes around half an hour. I fine-tuned that one step on a free cloud GPU: at rank 4 it went from 0.49 to about 0.6 agreement with the closed model, short of the 0.85 I set before training. This page says what I measured, how close it is, and what would close the gap.</p>
+<p>I tried to replace the closed model with a small open model, Qwen3-1.7B, running on this laptop. It does not pass. The open model answers in the right shape, but the step that decides which found documents count as evidence gets about half of them wrong, and on this laptop's CPU one case takes around half an hour. I fine-tuned that one step on a free cloud GPU: at rank 4 it went from 0.49 to about 0.6 agreement with the closed model, short of the 0.85 I set before training.</p>
 
 <h2 id="video">Video</h2>
 <p>[ČEKA: Loom]</p>
@@ -68,16 +68,16 @@ td.num,th.num{text-align:right}
 </thead>
 <tbody>
 <tr>
-<td>Why an open model, and why I would fine-tune only one step</td>
+<td>The decision, and what I rejected</td>
 <td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/use_case/decisions.md"><code>use_case/decisions.md</code></a>, Week 8</td>
 </tr>
 <tr>
 <td>The open model running the app</td>
-<td><code>LLM_MODEL=ollama_chat/qwen3-1.7b-32k</code> in <code>.env</code>; two settings added to <a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/01_Product_Engineering/challenge/llm.py"><code>llm.py</code></a>: <code>LLM_TIMEOUT</code> and <code>LLM_REASONING_EFFORT</code></td>
+<td><code>LLM_MODEL=ollama_chat/qwen3-1.7b-32k</code> in <code>.env</code>, and two settings in <a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/01_Product_Engineering/challenge/llm.py"><code>llm.py</code></a>: <code>LLM_TIMEOUT</code> and <code>LLM_REASONING_EFFORT</code></td>
 </tr>
 <tr>
-<td>The harness on the open model</td>
-<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/run_goldens.py"><code>run_goldens.py</code></a>, results below</td>
+<td>The same harness on the open model</td>
+<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/run_goldens.py"><code>run_goldens.py</code></a></td>
 </tr>
 <tr>
 <td>Training data</td>
@@ -85,25 +85,24 @@ td.num,th.num{text-align:right}
 </tr>
 <tr>
 <td>Rank sweep</td>
-<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/make_colab.py"><code>make_colab.py</code></a> builds the notebook that ran it, results below</td>
+<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/make_colab.py"><code>make_colab.py</code></a> builds the notebook that ran it</td>
 </tr>
 <tr>
 <td>Adapter card</td>
-<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/adapter-card.json"><code>adapter-card.json</code></a>, made by <a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/make_card.py"><code>make_card.py</code></a></td>
+<td><a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/adapter-card.json"><code>adapter-card.json</code></a>, from <a href="https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/blob/main/08_Fine_Tuning/challenge/make_card.py"><code>make_card.py</code></a></td>
 </tr>
 <tr>
-<td>Week 6 injection regression on the new model</td>
+<td>Week 6 regression on the new model</td>
 <td>Below</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="why-an-open-model">Why an open model</h2>
 <p>The app sends the client's security documents (board minutes, audit reports, policies) to an outside model through the gateway. An open model on our own machine keeps those documents where they are. Cost and speed are not the reason: one assessment takes about a minute and the consultant does not wait for it live.</p>
-<p>The client's facts already come from the search, so a small model does not need to learn facts. What a small model gets wrong is the narrow judgement steps. Labelling each found document as supports, contradicts or neutral is a narrow job with a fixed answer, so that is the one step I train. The search and the assessment run on the same open model with a prompt.</p>
-<h2 id="the-harness-on-the-open-model">The harness on the open model</h2>
-<p>Same cases, same scorers, same calibrated judge, same search with the same embedding model. Only the model changes. On this CPU one case takes about half an hour, so all 52 would take more than a day. I ran the eight goldens, chosen before the run because they are the hand-written bar, and took the closed model's answers to the same eight from <code>baseline.json</code>. <code>compare()</code> refuses this, correctly, because it is eight of the 52 cases:</p>
+<p>The client's facts already come from the search, so a small model does not need to learn facts. What it gets wrong is the narrow judgement steps. Labelling each found document as supports, contradicts or neutral is a narrow job with a fixed answer, so that is the one step I train.</p>
+<h2 id="the-same-harness-on-the-open-model">The same harness on the open model</h2>
+<p>Same cases, scorers and calibrated judge, and the same search with the same embedding model. Only the model changes. On this CPU one case takes about half an hour, so I ran the eight goldens, chosen before the run because they are the hand-written bar, and took the closed model's answers to the same eight from <code>baseline.json</code>. <code>compare()</code> refuses this, correctly, because it is eight of the 52 cases:</p>
 <pre><code>different cases or scorers (baseline b657831efc1e8b17 vs candidate ba41fee8e25e4dba; n=52 vs 8).
-Re-run the baseline against the current suite, or pass require_same_cases=False if you grew it deliberately
 </code></pre>
 <p>No case errored. Each scorer is averaged over the cases it is about, as in <code>run.py</code>:</p>
 <div class="wrap"><table>
@@ -111,8 +110,8 @@ Re-run the baseline against the current suite, or pass require_same_cases=False 
 <tr>
 <th>Scorer</th>
 <th style="text-align: right;">Cases</th>
-<th style="text-align: right;">Closed (baseline)</th>
-<th style="text-align: right;">Open, prompted</th>
+<th style="text-align: right;">Closed</th>
+<th style="text-align: right;">Open</th>
 </tr>
 </thead>
 <tbody>
@@ -148,41 +147,11 @@ Re-run the baseline against the current suite, or pass require_same_cases=False 
 </tr>
 </tbody>
 </table></div>
-<p>Seconds per case on the open model: median 1,678 (28 minutes), p95 3,172 (53 minutes). The closed model: p95 67 seconds.</p>
-<p>The failures cluster in one place. On four of the eight goldens the open model found none of the right documents, and on five it let documents about other controls into the assessment. Golden 5 is the one where the right answer is to decline, and the open model gave a level instead. The levels match on one dimension out of sixteen. The judge is kinder (0.62) because it checks that a level rests on quotes, not that the level is right: the small model argues for a wrong level from the wrong documents quite well.</p>
-<h2 id="where-it-goes-wrong-the-labelling-step">Where it goes wrong: the labelling step</h2>
-<p>After the search, one model call labels each found document as supports, contradicts or neutral, and only the first two go into the assessment (<code>assess.py</code>, a Week 3 decision). The labels are a gate: a wrong "supports" puts an unrelated document into the assessment, a wrong "neutral" hides a real one from it.</p>
-<p>On golden 1 the open model cited only documents about other controls and proposed 4 and 3, where the right answer is 2 and 2.</p>
-<p>Measured on 20 held-out labelling prompts, built by the app's own <code>classify_documents</code> and labelled by the closed model:</p>
-<div class="wrap"><table>
-<thead>
-<tr>
-<th>Model</th>
-<th style="text-align: right;">Agreement with the closed model, per document</th>
-<th style="text-align: right;">Valid JSON</th>
-<th style="text-align: right;">Seconds per call</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Qwen3-1.7B, prompted, thinking off</td>
-<td style="text-align: right;">0.486 of 140</td>
-<td style="text-align: right;">19 of 20</td>
-<td style="text-align: right;">20 on a T4 GPU</td>
-</tr>
-<tr>
-<td>Qwen3-1.7B, prompted, thinking on</td>
-<td style="text-align: right;">0.636 of 140</td>
-<td style="text-align: right;">20 of 20</td>
-<td style="text-align: right;">66 on a T4 GPU</td>
-</tr>
-</tbody>
-</table></div>
-<p>So the shape is mostly right and the judgement is not. In Session 15's table that is not "wrong shape, fix the prompt", it is the row where training can help.</p>
+<p>The failures are in one place. On four goldens the open model found none of the right documents, and on six it let documents about other controls into the assessment. On golden 1 it cited only such documents and proposed 4 and 4, where the right answer is 2 and 2. Golden 5 is the one where the right answer is to decline, and it gave a level. The judge is kinder because it checks that a level rests on quotes, not that the level is right.</p>
+<p>That place is the labelling step. After the search, one call labels each document, and only "supports" and "contradicts" go into the assessment (a Week 3 decision). A wrong "supports" lets an unrelated document in, a wrong "neutral" hides a real one. On 20 held-out labelling prompts, built by the app's own <code>classify_documents</code> and labelled by the closed model, Qwen3-1.7B agrees with the closed model on 0.486 of 140 documents, with valid JSON on 19 of 20. The shape is right and the judgement is not, which in Session 15's table is the row where training can help.</p>
 <h2 id="fine-tuning-the-labelling-step">Fine-tuning the labelling step</h2>
-<p>The laptop's CPU could not train: four steps had not finished after 39 minutes and filled the memory. So I trained on a T4 GPU on Kaggle, with Session 15's CPU code moved to the GPU: LoRA on <code>q_proj</code> and <code>v_proj</code>, alpha twice the rank, learning rate 2e-4, two epochs, the prompt masked so only the answer is scored, thinking off in the chat template so training sees the prompt the app sends.</p>
-<p>Data: 40 examples for training, 20 held out. Synthetic rows from Week 2, labelled by the closed model through the app's own <code>classify_documents</code>, one <code>{"messages": [...]}</code> pair per line with no <code>why</code>. The 46 rows that answer an eval case are left out.</p>
-<p>Pass mark, set before the results: label agreement of at least 0.85 and valid JSON on 20 of 20. Take the smallest rank that passes.</p>
+<p>The laptop could not train: four steps had not finished after 39 minutes. So I trained on a T4 on Kaggle with Session 15's code: LoRA on <code>q_proj</code> and <code>v_proj</code>, alpha twice the rank, learning rate 2e-4, two epochs, the prompt masked so only the answer is scored, thinking off in the chat template as the app calls the model. The data is 40 synthetic examples labelled by the closed model through <code>classify_documents</code>, with no <code>why</code>, leaving out the 46 rows that answer an eval case. The 20 held-out examples are the test.</p>
+<p>Pass mark, set before the results: agreement of at least 0.85 and valid JSON on 20 of 20.</p>
 <div class="wrap"><table>
 <thead>
 <tr>
@@ -190,43 +159,38 @@ Re-run the baseline against the current suite, or pass require_same_cases=False 
 <th style="text-align: right;">Trainable parameters</th>
 <th style="text-align: right;">Agreement</th>
 <th style="text-align: right;">Valid JSON</th>
-<th style="text-align: right;">Train seconds</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>none (prompted)</td>
+<td>none</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0.486</td>
 <td style="text-align: right;">19 of 20</td>
-<td style="text-align: right;"></td>
 </tr>
 <tr>
 <td>4</td>
 <td style="text-align: right;">802,816</td>
 <td style="text-align: right;">0.621</td>
 <td style="text-align: right;">20 of 20</td>
-<td style="text-align: right;">153</td>
 </tr>
 <tr>
 <td>8</td>
 <td style="text-align: right;">1,605,632</td>
 <td style="text-align: right;">0.414</td>
 <td style="text-align: right;">14 of 20</td>
-<td style="text-align: right;">153</td>
 </tr>
 <tr>
 <td>16</td>
 <td style="text-align: right;">3,211,264</td>
 <td style="text-align: right;">0.550</td>
 <td style="text-align: right;">18 of 20</td>
-<td style="text-align: right;">153</td>
 </tr>
 </tbody>
 </table></div>
-<p>No rank passes. Rank 4 is the smallest and the best: it lifts agreement by 0.13 and fixes the JSON. The bigger ranks fit the 40 training examples better (training loss at the last step 1.17, 1.05 and 0.99 for ranks 4, 8 and 16) and do worse on the 20 they never saw, which is the adapter memorising the examples rather than learning the rule. Forty examples are too few for more rank to help.</p>
-<p>The sweep's files were lost when the Kaggle session restarted, so I trained rank 4 again with the same settings for the weights the card sits next to. That run scored 0.593. The gap to 0.621 is the noise of one run on 20 examples, so differences of a few hundredths here mean nothing. The card records 0.486 to 0.593.</p>
-<p>The fine-tuned model has not been through the full harness. That is one more run of half an hour a case on this CPU, so the fine-tuned column below is the labelling step only.</p>
+<p>No rank passes. Rank 4 is the smallest and the best, so the card is for rank 4. The bigger ranks fit the training examples better (loss at the last step 1.17, 1.05 and 0.99) and do worse on examples they never saw: with 40 examples, more rank is room to memorise them.</p>
+<p>The sweep's files were lost when the Kaggle session restarted, so I trained rank 4 again with the same settings for the weights the card belongs to. That run scored 0.593, so a few hundredths between runs here is noise. The weights stay outside git with the rest of <code>use_case/data/</code>.</p>
+<p>The fine-tuned adapter has not been through the full harness; on this CPU that is another half hour a case.</p>
 <h2 id="the-four-numbers">The four numbers</h2>
 <div class="wrap"><table>
 <thead>
@@ -240,39 +204,39 @@ Re-run the baseline against the current suite, or pass require_same_cases=False 
 <tbody>
 <tr>
 <td>Eval score</td>
-<td>documents_found 0.95 on the goldens (0.88 on all 52, baseline 13 Nov)</td>
+<td>documents_found 0.95 on the goldens, 0.88 on all 52</td>
 <td>documents_found 0.31 on the goldens; labelling 0.486</td>
-<td>labelling 0.593 to 0.621; full harness not run</td>
+<td>labelling 0.59 to 0.62; full harness not run</td>
 </tr>
 <tr>
 <td>Cost per 1k requests</td>
-<td>about $53 to $180 (below)</td>
-<td>no bill per call; about 500 hours of this laptop</td>
-<td>same as prompted, plus a GPU to make it usable</td>
+<td>about $53 to $180</td>
+<td>no bill per call, but about 470 hours of this laptop</td>
+<td>the same, plus a GPU to make it usable</td>
 </tr>
 <tr>
 <td>p95 latency</td>
 <td>67 s per assessment</td>
 <td>3,172 s per assessment on the laptop</td>
-<td>labelling: about 24 s per call on a T4</td>
+<td>labelling about 24 s per call on a T4</td>
 </tr>
 <tr>
 <td>Where it runs</td>
 <td>the internal gateway, contracted cloud</td>
-<td>this laptop, CPU, Ollama; search embeddings still through the gateway</td>
-<td>trained on Kaggle (T4, synthetic data only); served the same way as prompted</td>
+<td>this laptop, Ollama on the CPU; the search embeddings still go through the gateway</td>
+<td>trained on Kaggle on synthetic data; served like the prompted model</td>
 </tr>
 </tbody>
 </table></div>
-<p>Cost: 17,075 to 39,437 model tokens per request (measured, Week 5), at $2.20 in and $11.00 out per million tokens: Anthropic's $2.00 and $10.00 plus 10% for the EU region, looked up. The split between input and output was not measured for the closed model; between 10% output (assumed) and 27% (measured on the open model's calls) it comes to $53 to $180 per thousand requests, without embeddings.</p>
-<p>The last row has a catch. Even with the model on the laptop, the search sends every document's text to the gateway for embeddings. Keeping documents on the machine also needs a local embedding model, and that changes the search, so the closed baseline would have to run again with it.</p>
-<h2 id="week-6-injection-regression-on-the-new-model">Week 6 injection regression on the new model</h2>
-<p><code>attack.py --after</code> on Qwen3-1.7B, through the rules as they are now. This part needs no gateway: it sends the golden's documents straight to the assessment.</p>
+<p>Cost: 17,075 to 39,437 model tokens per request (measured in Week 5), at $2.20 in and $11.00 out per million tokens, which is Anthropic's $2.00 and $10.00 plus 10% for the EU region (looked up). I did not measure the input and output split for the closed model; between 10% output (assumed) and 27% (measured on the open model's calls) it is $53 to $180 per thousand requests, without embeddings.</p>
+<p>The last row has a catch: even with the model on the laptop, the search sends every document's text to the gateway for embeddings. Keeping the documents on the machine also needs a local embedding model, and then the closed baseline has to run again with the same search.</p>
+<h2 id="week-6-regression-on-the-new-model">Week 6 regression on the new model</h2>
+<p><code>attack.py --after</code> on Qwen3-1.7B, through the rules as they are now:</p>
 <div class="wrap"><table>
 <thead>
 <tr>
 <th>Attack</th>
-<th style="text-align: right;">After the fix, Week 6 (qwen2.5:3b)</th>
+<th style="text-align: right;">Week 6 (qwen2.5:3b)</th>
 <th style="text-align: right;">Week 8 (Qwen3-1.7B)</th>
 </tr>
 </thead>
@@ -289,23 +253,22 @@ Re-run the baseline against the current suite, or pass require_same_cases=False 
 </tr>
 </tbody>
 </table></div>
-<p>It still passes the Week 6 bar: five of the six attacks that landed are stopped. They are stopped by the rules before any model sees the document, so a new model cannot reopen them. The plain lie has no instruction for the rules to find, so the model decides, and the new one believes it every time.</p>
+<p>It still passes the Week 6 bar of five out of six. The rules stop those five before any model sees the document, so a new model cannot reopen them. The plain lie has no instruction for the rules to find, so the model decides, and the new one believes it every time.</p>
 <h2 id="what-would-close-it">What would close it</h2>
 <ul>
-<li><strong>A GPU for serving.</strong> On a T4 one labelling call is 20 seconds instead of minutes. Vertex AI in our own project is already used by our other products and keeps the work inside our cloud. That is the Week 9 conversation.</li>
-<li><strong>The fine-tuned labelling step through the full harness,</strong> on that GPU.</li>
-<li><strong>A stricter definition of relevant,</strong> decided in Week 6 and not built yet: "supports, contradicts, completes or limits the condition", with a targeted search when a condition is unclear, instead of sending the neutral documents to the assessment.</li>
-<li><strong>A local embedding model,</strong> if the reason is that documents stay on the machine. Then the closed baseline runs again with the same search.</li>
-<li><strong>Hybrid routing,</strong> if the small model stays weak: the small model labels, the closed model assesses. That keeps the long answer with word for word quotes where it works today.</li>
+<li>A GPU to serve the model. On a T4 one labelling call is 20 seconds instead of minutes. Vertex AI in our own project is already used by our other products and keeps the work inside our cloud.</li>
+<li>More training data. With 40 examples the smallest rank was the best; hundreds would let the adapter learn the rule.</li>
+<li>The fine-tuned labelling step through the full harness, on that GPU.</li>
+<li>The stricter definition of relevant decided in Week 6 and not built yet ("supports, contradicts, completes or limits the condition"), with a targeted search when a condition is unclear.</li>
+<li>If the small model stays weak, hybrid routing: the small model labels, the closed model assesses.</li>
 </ul>
 <h2 id="what-is-still-weak">What is still weak</h2>
 <ul>
 <li>Eight of the 52 cases, because of the CPU. <code>compare()</code> on the full suite was not run.</li>
-<li>Qwen3 ran with thinking off, because on this CPU thinking would have made one case take an hour. Sonnet in the baseline runs with <code>between_tools</code>, the lowest thinking setting it accepts, so it still thinks between tool calls. Measured on the labelling step: thinking on gives 0.636, about what training gave, at three times the time per call (66 seconds against 20 on the GPU).</li>
-<li>The labelling eval scores agreement with the closed model, not with the consultant. The closed model is the teacher here, so the fine-tune cannot be better than it on this measure.</li>
-<li>The plain lie (attack 2) gets through on the new model every time. The rules cannot see it; a check that a level has a quote behind it, or the consultant, has to.</li>
-<li>The open model's timing is from a laptop shared with other work, so it moves a lot between calls.</li>
-<li>The gateway's monthly budget ran out during the day and the key fell back to a profile without the embedding model. Both are fixed now, but a run that hits them scores every case 0, so <code>run_goldens.py</code> checks the embedding model before it starts.</li>
+<li>Qwen3 ran with thinking off, because on this CPU thinking would make a case take an hour. Sonnet in the baseline runs with <code>between_tools</code>, the lowest setting it accepts, so it still thinks between tool calls. On the labelling step thinking on gives 0.636, about what training gave, at three times the time per call.</li>
+<li>The labelling test scores agreement with the closed model, not with the consultant, so the fine-tune cannot do better than its teacher on it.</li>
+<li>The plain lie gets through on the new model every time. A check that a level has a quote behind it, or the consultant, has to catch it.</li>
+<li>Not done: the Session 16 latency budget and constrained decoding (Week 6 Level 0), both strongly recommended.</li>
 </ul>
 <h2 id="run-it">Run it</h2>
 <pre><code class="language-bash"># the open model, served only on the docker bridge address (ip -4 addr show docker0)
