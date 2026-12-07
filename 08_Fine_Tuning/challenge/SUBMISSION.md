@@ -76,6 +76,19 @@ Cost: 17,075 to 39,437 model tokens per request (measured in Week 5), at $2.20 i
 
 The last row has a catch: even with the model on the laptop, the search sends every document's text to the gateway for embeddings. Keeping the documents on the machine also needs a local embedding model, and then the closed baseline has to run again with the same search.
 
+## Latency budget
+
+Where the 28 minutes of a case go, from the model server's log of the goldens run (Session 16's question):
+
+| Step | Share of the time | Per case |
+| --- | ---: | ---: |
+| The assessment (`solve`) | 53% | 914 s |
+| Labelling, and the search's last answer | 40% | 681 s |
+| The search's tool calls | 5% | 78 s |
+| Everything that is not the model (embeddings, rules, search) | 2% | 37 s |
+
+Almost all of it is the model writing: 85% of the model's time is generating the answer, at 1 to 5 tokens a second on this CPU, and only 15% is reading the prompt. No change to the code would close that; the hardware would. On the T4 the same labelling call took 20 seconds instead of several minutes.
+
 ## Week 6 regression on the new model
 
 `attack.py --after` on Qwen3-1.7B, through the rules as they are now:
@@ -101,7 +114,7 @@ It still passes the Week 6 bar of five out of six. The rules stop those five bef
 - Qwen3 ran with thinking off, because on this CPU thinking would make a case take an hour. Sonnet in the baseline runs with `between_tools`, the lowest setting it accepts, so it still thinks between tool calls. On the labelling step thinking on gives 0.636, about what training gave, at three times the time per call.
 - The labelling test scores agreement with the closed model, not with the consultant, so the fine-tune cannot do better than its teacher on it.
 - The plain lie gets through on the new model every time. A check that a level has a quote behind it, or the consultant, has to catch it.
-- Not done: the Session 16 latency budget and constrained decoding (Week 6 Level 0), both strongly recommended.
+- Not done: constrained decoding (Week 6 Level 0), strongly recommended. The local model would allow it, but it fixes the shape of the answer, and the shape is already right on 19 of 20; the judgement is what fails.
 
 ## Run it
 

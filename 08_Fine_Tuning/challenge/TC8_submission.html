@@ -230,6 +230,40 @@ td.num,th.num{text-align:right}
 </table></div>
 <p>Cost: 17,075 to 39,437 model tokens per request (measured in Week 5), at $2.20 in and $11.00 out per million tokens, which is Anthropic's $2.00 and $10.00 plus 10% for the EU region (looked up). I did not measure the input and output split for the closed model; between 10% output (assumed) and 27% (measured on the open model's calls) it is $53 to $180 per thousand requests, without embeddings.</p>
 <p>The last row has a catch: even with the model on the laptop, the search sends every document's text to the gateway for embeddings. Keeping the documents on the machine also needs a local embedding model, and then the closed baseline has to run again with the same search.</p>
+<h2 id="latency-budget">Latency budget</h2>
+<p>Where the 28 minutes of a case go, from the model server's log of the goldens run (Session 16's question):</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th style="text-align: right;">Share of the time</th>
+<th style="text-align: right;">Per case</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The assessment (<code>solve</code>)</td>
+<td style="text-align: right;">53%</td>
+<td style="text-align: right;">914 s</td>
+</tr>
+<tr>
+<td>Labelling, and the search's last answer</td>
+<td style="text-align: right;">40%</td>
+<td style="text-align: right;">681 s</td>
+</tr>
+<tr>
+<td>The search's tool calls</td>
+<td style="text-align: right;">5%</td>
+<td style="text-align: right;">78 s</td>
+</tr>
+<tr>
+<td>Everything that is not the model (embeddings, rules, search)</td>
+<td style="text-align: right;">2%</td>
+<td style="text-align: right;">37 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Almost all of it is the model writing: 85% of the model's time is generating the answer, at 1 to 5 tokens a second on this CPU, and only 15% is reading the prompt. No change to the code would close that; the hardware would. On the T4 the same labelling call took 20 seconds instead of several minutes.</p>
 <h2 id="week-6-regression-on-the-new-model">Week 6 regression on the new model</h2>
 <p><code>attack.py --after</code> on Qwen3-1.7B, through the rules as they are now:</p>
 <div class="wrap"><table>
@@ -268,7 +302,7 @@ td.num,th.num{text-align:right}
 <li>Qwen3 ran with thinking off, because on this CPU thinking would make a case take an hour. Sonnet in the baseline runs with <code>between_tools</code>, the lowest setting it accepts, so it still thinks between tool calls. On the labelling step thinking on gives 0.636, about what training gave, at three times the time per call.</li>
 <li>The labelling test scores agreement with the closed model, not with the consultant, so the fine-tune cannot do better than its teacher on it.</li>
 <li>The plain lie gets through on the new model every time. A check that a level has a quote behind it, or the consultant, has to catch it.</li>
-<li>Not done: the Session 16 latency budget and constrained decoding (Week 6 Level 0), both strongly recommended.</li>
+<li>Not done: constrained decoding (Week 6 Level 0), strongly recommended. The local model would allow it, but it fixes the shape of the answer, and the shape is already right on 19 of 20; the judgement is what fails.</li>
 </ul>
 <h2 id="run-it">Run it</h2>
 <pre><code class="language-bash"># the open model, served only on the docker bridge address (ip -4 addr show docker0)
