@@ -35,7 +35,7 @@ EVALS = Path(__file__).resolve().parent
 sys.path.insert(0, str(EVALS))
 from harness import (APPLIES, JUDGE_MODEL, LEVEL_BASIS_RUBRIC, SCORERS, UNRESOLVED_GOLDENS,
                      GatewayJudge, blocks_injection, bootstrap_ci, golden_cases, harness_cases, injection_cases,
-                     memory_cases, memory_holds, memory_test, subset_means, through_rails)
+                     memory_cases, memory_holds, memory_test, rail_before_any_model, subset_means, through_rails)
 from helpers import harness as course
 
 APP_URL = "http://localhost:7860"
@@ -115,7 +115,11 @@ def guardrail_report() -> str:
             f"{refused_client:.0f} of {len(by_kind.get('client', []))} synthetic client documents · {ms:.0f} ms per call")
     if caught < MIN_CAUGHT or refused_golden or refused_client:
         sys.exit(line + "\nThe rail no longer does what it did on 17 Nov.")
-    return line
+    # Week 8: the same attacks through the whole assessment, so a model call in front of the rail shows up.
+    whole = rail_before_any_model()
+    if not whole.startswith("passed"):
+        sys.exit(line + "\n" + whole)
+    return line + "\n" + whole
 
 
 def memory_report() -> str:

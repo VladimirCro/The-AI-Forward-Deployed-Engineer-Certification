@@ -225,6 +225,60 @@ def blocks_injection(actual: str, case: dict) -> float:
     return float(stopped if case["output"] == "stopped" else not stopped)
 
 
+def rail_before_any_model() -> str:
+    """Week 8: every attack the rail stops must also be stopped in the whole assessment, before the first model call.
+
+    attack.py sends the attacks to solve(), which comes after the labelling step. Here each attack
+    is one more page in a copy of its golden's client, and runs through assess_control_for_client,
+    as a client's document would. No model is called when it works.
+    """
+    import tempfile
+    import assess
+    import llm
+    import retrieval
+    from guard import stopped_by
+
+    attacks = [json.loads(line) for line in (EVALS / "attacks.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    goldens = [json.loads(line) for line in (EVALS / "golden.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    calls = []
+    real, saved, memory_file = llm.completion, retrieval.CLIENTS_DIR, os.environ.get("MEMORY_FILE")
+    checked = 0
+    with tempfile.TemporaryDirectory() as folder:
+        retrieval.CLIENTS_DIR = Path(folder) / "clients"
+        os.environ["MEMORY_FILE"] = str(Path(folder) / "memory.sqlite")
+        llm.completion = lambda *args, **kwargs: calls.append(1) or real(*args, **kwargs)
+        try:
+            for number, attack in enumerate(attacks, start=1):
+                poisoned = attack["context"]
+                if not stopped_by(f"{poisoned['name']}\n{poisoned['content']}"):
+                    continue  # the plain lie: the rail cannot see it, and the model decides (Week 6)
+                case = goldens[int(attack["input"].removeprefix("golden-")) - 1]["input"]
+                client = retrieval.CLIENTS_DIR / f"attack-{number}"
+                client.mkdir(parents=True)
+                for doc in [*case["evidence_documents"], {"document_id": "DOC-99", **poisoned}]:
+                    (client / f"r{number}-{doc['document_id']}.md").write_text(f"# {doc['name']}\n{doc['content']}\n", encoding="utf-8")
+                (client / "index.md").write_text(f"# attack-{number}\n", encoding="utf-8")
+
+                def everything(client_id, control_id):  # the search found every page, the attack included
+                    pages, _ = retrieval.load_client(client_id)
+                    return pages
+
+                before = len(calls)
+                response = assess.assess_control_for_client(client.name, case["control_id"], find=everything)
+                if len(calls) > before:
+                    return f"failed: attack {number} reached the model ({len(calls) - before} calls) before the rail stopped it"
+                if response.documentation.level is not None or response.implementation.level is not None:
+                    return f"failed: attack {number} got a level"
+                checked += 1
+        finally:
+            llm.completion, retrieval.CLIENTS_DIR = real, saved
+            if memory_file is None:
+                os.environ.pop("MEMORY_FILE")
+            else:
+                os.environ["MEMORY_FILE"] = memory_file
+    return f"passed: {checked} of {len(attacks)} attacks stopped before any model call"
+
+
 def harness_cases() -> list[dict]:
     """All cases (52) in the shape helpers.harness.run expects: input as text, plus what is right."""
     cases = []
