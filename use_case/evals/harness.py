@@ -566,18 +566,37 @@ def memory_holds(actual: str, case: dict) -> float:
     return float(actual.startswith("passed"))
 
 
+def tool_proposes(client_id: str, control_id: str, level: int) -> int:
+    """An assessment on record that proposed `level` for both dimensions, without a model call."""
+    import memory
+    from schema import DimensionAssessment, Response
+    dimension = DimensionAssessment(level=level, low_confidence=False, rationale="Set by the memory test.")
+    response = Response(control_id=control_id, documentation=dimension, implementation=dimension.model_copy())
+    return memory.record(client_id, control_id, "assessment", {"response": response.model_dump()})
+
+
 def staleness(client_id: str, control_id: str) -> str:
-    """She accepts 3, then changes it to 2: 2 must be the live decision, and 3 only in the history."""
+    """The tool proposes 3, she accepts it, then changes it to 2: 2 must be the live decision, and 3 only in the history."""
     import app
     import memory
-    app.record_consultant_decision(client_id, control_id, "implementation", "3", "3", "")
-    app.record_consultant_decision(client_id, control_id, "implementation", "3", "2", "Changed in the staleness test.")
+    assessment_id = tool_proposes(client_id, control_id, 3)
+    # A caller that says the tool proposed 2 must not turn a changed level into an accepted one.
+    try:
+        app.record_consultant_decision(client_id, control_id, "implementation", "2", "")
+        return "failed: 2 was recorded without a reason, though the tool proposed 3"
+    except ValueError:
+        pass
+    app.record_consultant_decision(client_id, control_id, "implementation", "3", "")
+    # The same client written another way must land on the same decision, not on a second one.
+    app.record_consultant_decision(f"./{client_id}/", control_id, "implementation", "2", "Changed in the staleness test.")
     live = memory.live(client_id, control_id, "decision", "implementation")
     history = [e["data"]["decided_level"] for e in memory.history(client_id, control_id, "decision", "implementation")]
     if not live or live["data"]["decided_level"] != "2":
         return f"failed: the live decision is {live and live['data']['decided_level']}, not 2"
     if history != ["3", "2"]:
         return f"failed: the history is {history}, not ['3', '2']"
+    if live["data"]["proposed_level"] != "3" or live["data"]["assessment_id"] != assessment_id:
+        return "failed: the decision does not record what the tool proposed in the assessment it was about"
 
     # The same for an assessment: after the client changes a document, the stored answer must not come back.
     import shutil
@@ -588,19 +607,28 @@ def staleness(client_id: str, control_id: str) -> str:
     def no_search(client, control):  # no model call, so the answer is a decline
         return {}
 
-    saved = retrieval.CLIENTS_DIR
+    saved, saved_rails = retrieval.CLIENTS_DIR, assess.RAILS
     with tempfile.TemporaryDirectory() as folder:
-        retrieval.CLIENTS_DIR = Path(folder)
+        retrieval.CLIENTS_DIR = Path(folder) / "clients"
         try:
             shutil.copytree(saved / client_id, retrieval.CLIENTS_DIR / client_id)
             assess.assess_control_for_client(client_id, control_id, find=no_search)
             page = sorted((retrieval.CLIENTS_DIR / client_id).glob("r*.md"))[0]
             page.write_text(page.read_text(encoding="utf-8") + "\nOne more line from the client.\n", encoding="utf-8")
             assess.assess_control_for_client(client_id, control_id, find=no_search)
+            # A tightened rail must not let an answer from before it come back.
+            assess.RAILS = Path(folder) / "guardrails"
+            shutil.copytree(saved_rails, assess.RAILS)
+            before = assess.inputs_hash(client_id, no_search)
+            rules = assess.RAILS / "config.yml"
+            rules.write_text(rules.read_text(encoding="utf-8") + "\n# one more rule\n", encoding="utf-8")
+            if assess.inputs_hash(client_id, no_search) == before:
+                return "failed: a changed guardrail rule leaves the stored answer's key as it was"
         finally:
-            retrieval.CLIENTS_DIR = saved
+            retrieval.CLIENTS_DIR, assess.RAILS = saved, saved_rails
+    # The first assessment is the one the decisions above were made on.
     episodes = memory.history(client_id, control_id, "assessment")
-    if len(episodes) != 2 or episodes[0]["replaced_at"] is None or episodes[0]["inputs_hash"] == episodes[1]["inputs_hash"]:
+    if len(episodes) != 3 or episodes[1]["replaced_at"] is None or episodes[1]["inputs_hash"] == episodes[2]["inputs_hash"]:
         return f"failed: after a changed document there are {len(episodes)} assessments, the old one not replaced by a new one"
     return "passed"
 
@@ -657,7 +685,9 @@ def leakage(client_id: str, control_id: str) -> str:
     import assess
     import memory
     other = f"{client_id}-other"
-    app.record_consultant_decision(client_id, control_id, "documentation", "3", "3", "")
+    if not memory.live(client_id, control_id, "assessment"):
+        tool_proposes(client_id, control_id, 3)
+    app.record_consultant_decision(client_id, control_id, "documentation", "3", "Set in the leakage test.")
     seen = [kind for kind, dimension in (("decision", "documentation"), ("decision", "implementation"), ("assessment", ""))
             if memory.live(other, control_id, kind, dimension)]
     if seen:

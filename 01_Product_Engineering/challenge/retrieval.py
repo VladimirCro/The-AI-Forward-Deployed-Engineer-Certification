@@ -46,11 +46,17 @@ SYSTEM = (
 )
 
 
-def load_client(client_id: str) -> tuple[dict[str, str], str]:
-    """The client's pages by record id, and its index page."""
+def client_name(client_id: str) -> str:
+    """The client's folder name. "klijent-01/" and "./klijent-01" are the same client as "klijent-01"."""
     folder = CLIENTS_DIR / client_id
     if folder.parent != CLIENTS_DIR or not folder.is_dir():
         raise ValueError(f"Unknown client: {client_id}")
+    return folder.name
+
+
+def load_client(client_id: str) -> tuple[dict[str, str], str]:
+    """The client's pages by record id, and its index page."""
+    folder = CLIENTS_DIR / client_name(client_id)
     pages = {}
     for path in sorted(folder.glob("r*.md")):
         pages[path.stem] = path.read_text(encoding="utf-8")
