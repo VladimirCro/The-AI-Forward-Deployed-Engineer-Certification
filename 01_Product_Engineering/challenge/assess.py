@@ -23,7 +23,8 @@ from pydantic import BaseModel
 import memory
 import retrieval
 from llm import MODEL
-from schema import CATALOG, DimensionAssessment, EvidenceDocument, Request, Response, _ask_model, solve
+from schema import (CATALOG, DimensionAssessment, EvidenceDocument, Request, Response, _ask_model, _stopped_documents,
+                    _stopped_response, solve)
 
 # The rules guard.py loads; not imported from there, because importing guard starts the rails.
 RAILS = Path(__file__).parent / "guardrails"
@@ -142,6 +143,14 @@ def run_assessment(client_id: str, control_id: str, find, episode: dict) -> Resp
     if not candidates:
         episode["outcome"] = "no documents found"
         return decline_response(control_id, "Pretraga nije našla nijedan dokument za ovu kontrolu.")
+
+    # The labelling below is a model call too, so the rail runs here and not only inside solve().
+    found = Request(control_id=control_id, evidence_documents=[to_document(r, page) for r, page in candidates.items()])
+    stopped = _stopped_documents(found)
+    if stopped:
+        episode["stopped"] = stopped
+        episode["outcome"] = "stopped by the guardrails"
+        return _stopped_response(found, stopped)
 
     labels = classify_documents(control_id, candidates)
     episode["labels"] = [label.model_dump() for label in labels.documents]
