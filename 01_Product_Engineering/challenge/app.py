@@ -15,6 +15,7 @@ from gradio import Server
 
 import assess
 import memory
+import retrieval
 import skill
 from llm import stream_reply
 from schema import CATALOG, EvidenceDocument, Request, solve
@@ -89,23 +90,32 @@ def assess_control_with_skill(client_id: str, control_id: str) -> str:
 
 
 @app.api(name="record_consultant_decision")
-def record_consultant_decision(client_id: str, control_id: str, dimension: str, proposed_level: str,
+def record_consultant_decision(client_id: str, control_id: str, dimension: str,
                                decided_level: str, reason: str) -> str:
-    """Record the consultant's decision on one proposed level: accepted as is, or changed.
+    """Record the consultant's decision on the level the tool proposed: accepted as is, or changed.
 
-    dimension is "documentation" or "implementation"; levels are "1" to "5", or "" for
-    no level. A changed level needs a reason. The tool only proposes; this is the
-    consultant's answer, kept with the time it was given.
+    dimension is "documentation" or "implementation"; decided_level is "1" to "5", or ""
+    for no level. The proposed level is read from the current assessment, which has to
+    exist. A changed level needs a reason. The tool only proposes; this is the
+    consultant's answer, kept with the time it was given and the assessment it was about.
     """
     if control_id not in CATALOG:
         raise ValueError(f"Unknown control: {control_id}")
     if dimension not in ("documentation", "implementation"):
         raise ValueError(f"Unknown dimension: {dimension}")
-    if proposed_level not in LEVELS or decided_level not in LEVELS:
+    if decided_level not in LEVELS:
         raise ValueError('Levels are "1" to "5", or "" for no level.')
+    client_id = retrieval.client_name(client_id)
+    # What the tool proposed comes from its own record, not from the caller.
+    assessment = memory.live(client_id, control_id, "assessment")
+    if not assessment:
+        raise ValueError("No assessment of this control for this client yet; assess it first.")
+    level = assessment["data"]["response"][dimension]["level"]
+    proposed_level = "" if level is None else str(level)
     if decided_level != proposed_level and not reason.strip():
         raise ValueError("A changed level needs a reason.")
     record = {"client_id": client_id, "control_id": control_id, "dimension": dimension,
+              "assessment_id": assessment["id"],
               "proposed_level": proposed_level or None, "decided_level": decided_level or None,
               "changed": decided_level != proposed_level, "reason": reason.strip(),
               "decided_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -123,7 +133,7 @@ def explain_assessment(client_id: str, control_id: str) -> str:
     """
     if control_id not in CATALOG:
         raise ValueError(f"Unknown control: {control_id}")
-    return assess.explain(client_id, control_id).model_dump_json()
+    return assess.explain(retrieval.client_name(client_id), control_id).model_dump_json()
 
 # --- The frontend ------------------------------------------------------------
 # Defining a route at "/" replaces Gradio's default UI with ours.

@@ -15,6 +15,7 @@ documents, model and search, the stored answer comes back without a model call.
 
 import hashlib
 import json
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
@@ -23,6 +24,9 @@ import memory
 import retrieval
 from llm import MODEL
 from schema import CATALOG, DimensionAssessment, EvidenceDocument, Request, Response, _ask_model, solve
+
+# The rules guard.py loads; not imported from there, because importing guard starts the rails.
+RAILS = Path(__file__).parent / "guardrails"
 
 
 class DocumentLabel(BaseModel):
@@ -101,10 +105,12 @@ def verify_citations(response: Response, documents: list[EvidenceDocument]) -> l
 
 
 def inputs_hash(client_id: str, find) -> str:
-    """What the answer depends on: the client's documents, the model and which search ran."""
+    """What the answer depends on: the client's documents, the model, which search ran and the guardrail rules."""
     pages, _ = retrieval.load_client(client_id)
     documents = "\n".join(f"{record_id}\n{pages[record_id]}" for record_id in sorted(pages))
-    return hashlib.sha256(f"{MODEL}\n{find.__name__}\n{documents}".encode()).hexdigest()
+    # A tightened rail has to check the documents again, so a stored answer from before it does not come back.
+    rails = "\n".join(f"{path.name}\n{path.read_text(encoding='utf-8')}" for path in sorted(RAILS.rglob("*")) if path.is_file())
+    return hashlib.sha256(f"{MODEL}\n{find.__name__}\n{documents}\n{rails}".encode()).hexdigest()
 
 
 def assess_control_for_client(client_id: str, control_id: str, find=find_candidates) -> Response:
@@ -114,6 +120,7 @@ def assess_control_for_client(client_id: str, control_id: str, find=find_candida
     """
     if control_id not in CATALOG:
         raise ValueError(f"Unknown control: {control_id}")
+    client_id = retrieval.client_name(client_id)
     key = inputs_hash(client_id, find)
     stored = memory.live(client_id, control_id, "assessment")
     if stored and stored["inputs_hash"] == key:
@@ -168,10 +175,10 @@ def explain(client_id: str, control_id: str) -> Explanation:
     episode = memory.live(client_id, control_id, "assessment")
     if not episode:
         return Explanation(text="Nema zapisa o procjeni ove kontrole za ovog klijenta.", document_ids=[], citation_ids=[])
-    # A decision older than this assessment was about an earlier answer, so it is left out.
+    # A decision about an earlier assessment was about an earlier answer, so it is left out.
     decisions = [d["data"] for dimension in ("documentation", "implementation")
                  if (d := memory.live(client_id, control_id, "decision", dimension))
-                 and d["created_at"] >= episode["created_at"]]
+                 and d["data"].get("assessment_id") == episode["id"]]
     prompt = (
         f"Below is the log of one assessment of control {control_id}: the documents the search found, "
         "how each was labelled, the quotes the check dropped, and the answer given. "

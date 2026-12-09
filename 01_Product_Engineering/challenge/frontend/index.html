@@ -402,7 +402,7 @@
         async function send(decided, why) {
           status.textContent = "Spremam...";
           try {
-            await client.predict("/record_consultant_decision", { ...ctx, proposed_level: proposed, decided_level: decided, reason: why });
+            await client.predict("/record_consultant_decision", { ...ctx, decided_level: decided, reason: why });
             const text = decided === proposed
               ? `Odluka konzultanta: prihvaćeno (${proposed || "bez razine"}).`
               : `Odluka konzultanta: ${proposed || "bez razine"} → ${decided || "bez razine"}. Razlog: ${why}`;
