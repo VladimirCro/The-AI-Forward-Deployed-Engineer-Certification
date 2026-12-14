@@ -2,9 +2,9 @@
 
 I finished the ecosystem checklist: all 30 questions are answered except one, and that one is marked unknown. I put the checkpoints the app has to pass on one map with realistic times, wrote the deployment manifests for GKE, and drew the data flow, today and as it should end up. The app is not on dev yet, so the egress probe ran from a container on my laptop, not from the real target. Authorisation in retrieval, one of the recommended items, is decided but not built. It is listed at the end with the rest of what is open.
 
-Loom video: LOOM_LINK
+Loom video: https://www.loom.com/share/38674ba32cc0456cbe6694761f87349c
 
-Pull request: PR_LINK
+Pull request: https://github.com/VladimirCro/The-AI-Forward-Deployed-Engineer-Certification/pull/44
 
 ## Already in use at work
 
