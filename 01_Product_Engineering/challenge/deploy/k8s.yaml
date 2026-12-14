@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: assessor
+  annotations:
+    # Workload Identity: the pod calls Vertex AI as this Google service account, no key file.
+    iam.gke.io/gcp-service-account: assessor@<project>.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: assessor-memory
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assessor
+spec:
+  replicas: 1                      # one pod: the memory is a SQLite file on an RWO disk
+  strategy:
+    type: Recreate                 # the new pod cannot mount the disk until the old one is gone
+  selector:
+    matchLabels: { app: assessor }
+  template:
+    metadata:
+      labels: { app: assessor }
+    spec:
+      serviceAccountName: assessor
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001           # same UID as the Dockerfile
+        fsGroup: 10001             # so the disk is writable by that user
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: <region>-docker.pkg.dev/<project>/<repo>/assessor:1.0.0
+          ports:
+            - containerPort: 7860
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          env:
+            - { name: LLM_MODEL, value: "vertex_ai/claude-sonnet-5-5" }
+            - { name: VERTEXAI_PROJECT, value: "<project>" }
+            - { name: VERTEXAI_LOCATION, value: "<eu-region>" }
+            # The code embeds through an api_base and refuses to start without one,
+            # so embeddings stay on the gateway for now.
+            - { name: EMBED_MODEL, value: "openai/gemini-embedding-2" }
+            - { name: EMBED_API_BASE, value: "<embedding-gateway-url>" }
+            - { name: MEMORY_FILE, value: "/data/memory.sqlite" }
+            - { name: CLIENTS_DIR, value: "/clients" }
+            - { name: HOME, value: "/tmp" }
+            - { name: SSL_CERT_FILE, value: "/certs/ca-bundle.crt" }
+          envFrom:
+            - secretRef: { name: assessor-secrets }   # the embedding gateway key
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }   # idle was 317 MiB, peak seen 364 MiB
+            limits:   { cpu: "1000m", memory: "1Gi" }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: memory, mountPath: /data }
+            - { name: clients, mountPath: /clients, readOnly: true }
+            - { name: ca, mountPath: /certs, readOnly: true }
+          readinessProbe:
+            httpGet: { path: /health, port: 7860 }
+            initialDelaySeconds: 30     # started in about 37 s on a laptop
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 7860 }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: memory
+          persistentVolumeClaim: { claimName: assessor-memory }
+        - name: clients
+          persistentVolumeClaim: { claimName: assessor-clients, readOnly: true }   # filled outside the pod
+        - name: ca
+          configMap: { name: ca-bundle }   # the full bundle: public CAs plus the internal one
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: assessor
+spec:
+  selector: { app: assessor }
+  ports:
+    - port: 80
+      targetPort: 7860
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assessor
+spec:
+  podSelector:
+    matchLabels: { app: assessor }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: <gateway-namespace> }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: <monitoring-namespace> }
+      ports:
+        - { port: 7860 }
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    # The GKE metadata server, which hands the pod its Workload Identity token.
+    - to:
+        - ipBlock: { cidr: 169.254.169.254/32 }
+        - ipBlock: { cidr: 169.254.169.252/32 }
+      ports:
+        - { port: 80 }
+        - { port: 988 }
+    # HTTPS to public addresses only (Vertex AI). Private ranges stay closed.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+      ports:
+        - { port: 443 }
+    # The one internal exception: the embedding gateway, until embeddings move to Vertex.
+    - to:
+        - ipBlock: { cidr: <embedding-gateway-cidr> }
+      ports:
+        - { port: 443 }

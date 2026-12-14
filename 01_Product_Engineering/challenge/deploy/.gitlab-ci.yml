@@ -1,0 +1,58 @@
+# Runs on a version tag, not on every commit. $CI_COMMIT_TAG is defined in every
+# job of a tag pipeline, so the build and the deploy use the same tag.
+# The deploy is plain kubectl so it can be read here. The real one puts the same
+# values into the shared Helm chart.
+stages: [test, build, deploy]
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+
+variables:
+  IMAGE: $REGISTRY/assessor      # <region>-docker.pkg.dev/<project>/<repo>
+  APP_DIR: 01_Product_Engineering/challenge
+
+# The app has no unit tests yet. This only checks that it installs and compiles.
+test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install uv==0.12.16
+    - cd $APP_DIR
+    - uv sync --frozen
+    - uv run python -m compileall -q .
+
+# Eval gate, off for now: run.py prints the comparison with the baseline but does
+# not fail on a worse run, a run takes about 50 minutes, and it needs the app
+# running and the model. Today it is run by hand before a release.
+# eval:
+#   stage: test
+#   script:
+#     - cd $APP_DIR
+#     - uv run python ../../use_case/evals/run.py
+
+# Images are built by Cloud Build, like the other apps here.
+build:
+  stage: build
+  image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+  script:
+    - gcloud builds submit $APP_DIR --tag $IMAGE:$CI_COMMIT_TAG
+
+.deploy:
+  image: <kubectl-image>
+  script:
+    - kubectl -n $K8S_NAMESPACE create secret generic assessor-secrets --from-literal=OPENAI_API_KEY="$EMBED_API_KEY" --dry-run=client -o yaml | kubectl apply -f -
+    - sed "s|assessor:1.0.0|assessor:$CI_COMMIT_TAG|" $APP_DIR/deploy/k8s.yaml | kubectl -n $K8S_NAMESPACE apply -f -
+    - kubectl -n $K8S_NAMESPACE rollout status deployment/assessor --timeout=180s
+
+deploy-dev:
+  extends: .deploy
+  stage: deploy
+  environment: dev
+
+deploy-prod:
+  extends: .deploy
+  stage: deploy
+  environment: prod
+  needs: [deploy-dev]
+  when: manual
