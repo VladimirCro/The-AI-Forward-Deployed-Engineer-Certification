@@ -66,6 +66,21 @@ runtime; internal CA in the trust store; possibly Vertex AI instead of the gatew
 
 **Verdict (probe):** Blocked: pypi.org, files.pythonhosted.org, api.openai.com, cdn.jsdelivr.net, huggingface.co, registry-1.docker.io, github.com. Someone has to allow these or mirror them internally before Weeks 2, 8, and 9 — find out who, now, not in the week you need it.
 
+### 2026-12-14, Week 9: the same probe from inside a container
+
+The app is not on dev yet, so this ran in a container on the same laptop, not on the real target. Same result as in Week 1: all seven hosts blocked, each with the same error as before. Only the wording of the DNS error changed. Passing the host's proxy variables into the container changed nothing.
+
+I added the two Vertex AI hosts the app will call. Both are blocked at DNS:
+
+| host | status | underlying error |
+| --- | --- | --- |
+| <EU regional Vertex host> | DNS BLOCKED | no answer within 14s - treat as blocked |
+| aiplatform.googleapis.com | DNS BLOCKED | no answer within 14s - treat as blocked |
+
+**Verdict (probe, with the two Vertex hosts):** Blocked: pypi.org, files.pythonhosted.org, api.openai.com, cdn.jsdelivr.net, huggingface.co, registry-1.docker.io, github.com, <EU regional Vertex host>, aiplatform.googleapis.com. Someone has to allow these or mirror them internally before Weeks 2, 8, and 9 — find out who, now, not in the week you need it.
+
+This says nothing about whether the cluster may reach Vertex. That is a question for the platform team.
+
 ### 2026-10-07 — the same hosts through the corporate proxy
 
 | host | tunnel via proxy | server reply | certificate issuer |
@@ -180,3 +195,56 @@ Two more things the probe cannot see:
 -->
 
 <!-- Week 9 -->
+
+**Who answered?** Me, as the platform engineer setting up this deployment, on 14 Dec 2026, unless a row says otherwise.
+
+| # | Area | Question | Answer |
+| :---: | --- | --- | --- |
+| 1 | Compute | Where do internal apps run? | See Week 1, row 1. |
+| 2 | Compute | Which cloud, or on-prem? | See Week 1, row 2. |
+| 3 | Compute | Is there a GPU pool, and how do you get on it? | No GPU pool in the cluster, and none needed: the app calls hosted models. |
+| 4 | Compute | Who owns the cluster, and what is their intake process? | The platform team creates a GCP project with admin rights for us and a GKE namespace, in about 2 days. We do the rest ourselves: Helm chart and GitLab CI/CD. We ask them for network openings and service account roles. Prod access depends on the app; for some sensitive apps we work on dev but have no prod access. The database is run by the DBA team. |
+| 5 | Images | Is there an internal registry? | See Week 1, row 3. |
+| 6 | Images | Is there a base image you must start from? | No required base image. We choose our own; another app here pins official images by digest. Ours uses `python:3.12-slim` by tag, which needs fixing. |
+| 7 | Images | Does an image need scanning or signing before it can run? | A secret scan runs on every pipeline before the image is pushed. Vulnerability scanning and SBOM are planned before prod. No image signing, and the platform does not ask for it. |
+| 8 | Identity | How do users authenticate? | See Week 1, row 4. |
+| 9 | Identity | Is SSO terminated before my app, or must I implement it? | Yes, before it. Users sign in with Entra ID and each request carries an Entra JWT. The app checks the token itself (signature, issuer, audience, expiry) and takes the user ID and the Entra role from it; the role decides what the user may do. This app does not check a token yet, so that is work before prod. |
+| 10 | Identity | How does my app authenticate outward? | Today the app calls the internal LLM gateway with an API key from a Kubernetes secret. GCP services, like Vertex AI or Cloud SQL, use workload identity, so no key files. Entra sign-in uses a client secret. For prod the chat model moves to Vertex AI with workload identity, so no key. Embeddings stay on the gateway, with its key, until the code can embed through Vertex. Whether the egress rule reaches the EU regional Vertex address is checked with the probe on the target. |
+| 11 | Identity | Is workload identity available, or is it secrets? | Workload identity for GCP. Everything else comes from masked CI variables, put into a Kubernetes secret at deploy. Secret Manager is not used yet, and the master encryption key is in a Kubernetes secret, not KMS. |
+| 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy is applied on every deploy. Only the gateway namespace and monitoring can reach the app, and outbound traffic to internal networks is blocked. The rule allows the whole gateway namespace, not just the gateway pods, so it should be tightened with a pod label. |
+| 13 | Secrets | Where do secrets live? | See Week 1, row 6. |
+| 14 | Secrets | How are they injected, and how are they rotated? | No rotation. A secret is changed by hand: new CI variable, then a new deploy. The master encryption key has no rotation or recovery; KMS is the proposed fix. |
+| 15 | Network | Can the app reach the internet? Via a proxy? | See Week 1, row 5. |
+| 16 | Network | What is on the egress allowlist, and who adds to it? | No per-host allowlist: all public HTTPS goes out through NAT. A firewall request for a new host takes about 3 days, faster for something already tried, longer if it needs a security procedure. |
+| 17 | Network | Which VPC or VNet, and what can it reach internally? | Shared VPC. Private ranges are blocked in the NetworkPolicy. The exceptions are the embedding gateway for now, and Cloud SQL over a private IP once the memory moves there. |
+| 18 | Data | What classification may this app process? | Clients' compliance documents (policies, minutes, reports): confidential client data. |
+| 19 | Data | May data leave the region? | No. Vertex AI runs in the EU region and the database in an EU region. |
+| 20 | Data | How long may prompts and responses be retained? | No limit is defined; it depends on the use case. Today the memory keeps every assessment with quotes from the client's documents, so this app needs a rule before prod. |
+| 21 | Data | Is there a DLP scan on egress? | Unknown. I have not asked yet; it is on my list for the Security review. |
+| 22 | Models | Is there an approved internal LLM endpoint? | See Week 1, row 8. |
+| 23 | Models | May I download open weights? From where? | Not for prod. Models come from Vertex AI Model Garden in our project. In Weeks 2 and 8 the proxy blocked model downloads. |
+| 24 | Models | Is there a model registry or an approval process? | No registry of our own; models are enabled in the project's Model Garden. For prod, Security and the DPO approve in writing. |
+| 25 | Legacy | What must this integrate with, and who owns it? | Nothing. Client documents are uploaded; there is no older system to connect to. |
+| 26 | Legacy | Is it real-time or batch? | Both. The UI answers in real time; the controls are assessed in the background. |
+| 27 | Process | Who approves a deployment? | See Week 1, row 7. For this app the owner on the business side is not chosen yet. |
+| 28 | Process | What review is required, and how long does it take? | Code review, QA and pipeline tests before every deploy. For prod, written sign-off from Security and the DPO: two or three meetings, about two weeks alongside active development. |
+| 29 | Process | Who is on call for it once it is live? | Not defined. The dev team runs it today, and the handover to the business is not written down. The owner on the business side is not chosen yet. Alerts are planned before prod. |
+| 30 | Process | What is the rollback procedure? | Redeploy the previous image tag (`Recreate`, one copy). Another app here has a rollback job that goes back to the previous Helm revision. |
+
+**Model licence**
+
+| Model | Licence | Who signs |
+| --- | --- | --- |
+| `claude-sonnet-5-5` (chosen in Week 3, kept in Week 8), called through Vertex AI Model Garden in our project | A closed model under the provider's commercial terms through Google Cloud. No weights are downloaded. | Security and the DPO approve it in writing before prod; we switch it on in Model Garden. |
+
+**Checkpoint map**
+
+| What | Who | How long | What they need |
+| --- | --- | --- | --- |
+| New app intake: GCP project and GKE namespace | Platform team | about 2 days | A request for the app |
+| Service account roles | Platform team | up to a week, faster if urgent | The roles the app needs |
+| Network opening (a new host, the EU Vertex address) | Platform team | about 3 days, longer if it needs a security procedure | The host, the port and why |
+| New prod database (on dev we set it up ourselves) | DBA team | up to a week, faster if urgent | A database request |
+| Security and DPO sign-off | Security, DPO | about 2 weeks, two or three meetings, alongside development | Their application forms, filled in by us |
+| Prod deploy approval | App owner | up to a week, faster if urgent | A green pipeline on dev |
+

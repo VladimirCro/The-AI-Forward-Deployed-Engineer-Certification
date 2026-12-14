@@ -29,7 +29,8 @@ COPY skills/ ./skills/
 COPY frontend/ ./frontend/
 
 # Don't run as root. Your security review will ask about this.
-RUN useradd --create-home appuser
+# Fixed UID, so the Kubernetes manifest can say runAsUser: 10001.
+RUN useradd --create-home --uid 10001 appuser
 USER appuser
 
 EXPOSE 7860
