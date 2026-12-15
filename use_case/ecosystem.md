@@ -200,33 +200,33 @@ Two more things the probe cannot see:
 
 | # | Area | Question | Answer |
 | :---: | --- | --- | --- |
-| 1 | Compute | Where do internal apps run? | See Week 1, row 1. |
-| 2 | Compute | Which cloud, or on-prem? | See Week 1, row 2. |
+| 1 | Compute | Where do internal apps run? | (from Week 1) Shared, firm-managed GKE clusters; each app is a guest in its own namespace. Separate dev and prod clusters. Internal-only, behind an internal HTTPS gateway, reached from the internal network or VPN. |
+| 2 | Compute | Which cloud, or on-prem? | (from Week 1) GCP, attached to the firm's network through a shared VPC. |
 | 3 | Compute | Is there a GPU pool, and how do you get on it? | No GPU pool in the cluster, and none needed: the app calls hosted models. |
 | 4 | Compute | Who owns the cluster, and what is their intake process? | The platform team creates a GCP project with admin rights for us and a GKE namespace, in about 2 days. We do the rest ourselves: Helm chart and GitLab CI/CD. We ask them for network openings and service account roles. Prod access depends on the app; for some sensitive apps we work on dev but have no prod access. The database is run by the DBA team. |
-| 5 | Images | Is there an internal registry? | See Week 1, row 3. |
+| 5 | Images | Is there an internal registry? | (from Week 1) Yes: a shared Artifact Registry for dev and prod, versions told apart by tag. Images are built by Cloud Build from CI. A shared Helm chart is published there too. |
 | 6 | Images | Is there a base image you must start from? | No required base image. We choose our own; another app here pins official images by digest. Ours uses `python:3.12-slim` by tag, which needs fixing. |
 | 7 | Images | Does an image need scanning or signing before it can run? | A secret scan runs on every pipeline before the image is pushed. Vulnerability scanning and SBOM are planned before prod. No image signing, and the platform does not ask for it. |
-| 8 | Identity | How do users authenticate? | See Week 1, row 4. |
+| 8 | Identity | How do users authenticate? | (from Week 1) Entra ID (single sign-on); roles are checked in the backend. External partners come in as guest users. |
 | 9 | Identity | Is SSO terminated before my app, or must I implement it? | Yes, before it. Users sign in with Entra ID and each request carries an Entra JWT. The app checks the token itself (signature, issuer, audience, expiry) and takes the user ID and the Entra role from it; the role decides what the user may do. This app does not check a token yet, so that is work before prod. |
 | 10 | Identity | How does my app authenticate outward? | Today the app calls the internal LLM gateway with an API key from a Kubernetes secret. GCP services, like Vertex AI or Cloud SQL, use workload identity, so no key files. Entra sign-in uses a client secret. For prod the chat model moves to Vertex AI with workload identity, so no key. Embeddings stay on the gateway, with its key, until the code can embed through Vertex. Whether the egress rule reaches the EU regional Vertex address is checked with the probe on the target. |
 | 11 | Identity | Is workload identity available, or is it secrets? | Workload identity for GCP. Everything else comes from masked CI variables, put into a Kubernetes secret at deploy. Secret Manager is not used yet, and the master encryption key is in a Kubernetes secret, not KMS. |
 | 12 | Identity | Is my service reachable except through the gateway? | No. A default-deny NetworkPolicy is applied on every deploy. Only the gateway namespace and monitoring can reach the app, and outbound traffic to internal networks is blocked. The rule allows the whole gateway namespace, not just the gateway pods, so it should be tightened with a pod label. |
-| 13 | Secrets | Where do secrets live? | See Week 1, row 6. |
+| 13 | Secrets | Where do secrets live? | (from Week 1) Masked CI variables, written into Kubernetes secrets at deploy time. Access to GCP services uses workload identity, so no keys. Secret Manager is available. |
 | 14 | Secrets | How are they injected, and how are they rotated? | No rotation. A secret is changed by hand: new CI variable, then a new deploy. The master encryption key has no rotation or recovery; KMS is the proposed fix. |
-| 15 | Network | Can the app reach the internet? Via a proxy? | See Week 1, row 5. |
+| 15 | Network | Can the app reach the internet? Via a proxy? | (from Week 1) Not freely. Egress goes through Cloud NAT with a fixed address that specific external services allowlist. No public LLM API is needed. |
 | 16 | Network | What is on the egress allowlist, and who adds to it? | No per-host allowlist: all public HTTPS goes out through NAT. A firewall request for a new host takes about 3 days, faster for something already tried, longer if it needs a security procedure. |
 | 17 | Network | Which VPC or VNet, and what can it reach internally? | Shared VPC. Private ranges are blocked in the NetworkPolicy. The exceptions are the embedding gateway for now, and Cloud SQL over a private IP once the memory moves there. |
 | 18 | Data | What classification may this app process? | Clients' compliance documents (policies, minutes, reports): confidential client data. |
 | 19 | Data | May data leave the region? | No. Vertex AI runs in the EU region and the database in an EU region. |
 | 20 | Data | How long may prompts and responses be retained? | No limit is defined; it depends on the use case. Today the memory keeps every assessment with quotes from the client's documents, so this app needs a rule before prod. |
 | 21 | Data | Is there a DLP scan on egress? | Unknown. I have not asked yet; it is on my list for the Security review. |
-| 22 | Models | Is there an approved internal LLM endpoint? | See Week 1, row 8. |
+| 22 | Models | Is there an approved internal LLM endpoint? | (from Week 1) Yes, two: the internal LLM gateway this app uses today, and Vertex AI inside our own GCP project (EU region), which our existing products use directly. |
 | 23 | Models | May I download open weights? From where? | Not for prod. Models come from Vertex AI Model Garden in our project. In Weeks 2 and 8 the proxy blocked model downloads. |
 | 24 | Models | Is there a model registry or an approval process? | No registry of our own; models are enabled in the project's Model Garden. For prod, Security and the DPO approve in writing. |
 | 25 | Legacy | What must this integrate with, and who owns it? | Nothing. Client documents are uploaded; there is no older system to connect to. |
 | 26 | Legacy | Is it real-time or batch? | Both. The UI answers in real time; the controls are assessed in the background. |
-| 27 | Process | Who approves a deployment? | See Week 1, row 7. For this app the owner on the business side is not chosen yet. |
+| 27 | Process | Who approves a deployment? | (from Week 1) Dev deploys automatically from CI. Prod never deploys on its own: one manual approval by the app owner, then the pipeline runs. Cluster-side changes (routing, TLS, NAT) go through the platform team. For this app the owner on the business side is not chosen yet. |
 | 28 | Process | What review is required, and how long does it take? | Code review, QA and pipeline tests before every deploy. For prod, written sign-off from Security and the DPO: two or three meetings, about two weeks alongside active development. |
 | 29 | Process | Who is on call for it once it is live? | Not defined. The dev team runs it today, and the handover to the business is not written down. The owner on the business side is not chosen yet. Alerts are planned before prod. |
 | 30 | Process | What is the rollback procedure? | Redeploy the previous image tag (`Recreate`, one copy). Another app here has a rollback job that goes back to the previous Helm revision. |
