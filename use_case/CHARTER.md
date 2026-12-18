@@ -113,5 +113,5 @@ would notice.
 | Week | Decision | Why, and what you rejected |
 | --- | --- | --- |
 | 3 | Retrieval approach | Hybrid search (BM25 and dense, merged with RRF) in front of `solve()`. Rejected direct corpus interaction, BM25 alone and dense alone; the reasons are in the Week 3 rows of `decisions.md`. |
-| 5 | Agent architecture | <!-- TC5 --> |
-| 8 | Model | <!-- TC8 --> |
+| 5 | Agent architecture | The search stays a tool loop in my own process. Rejected a skill (built in three versions), a subagent, MCP, Code Mode and UTCP; the reasons are in the Week 5 row of `decisions.md`. |
+| 8 | Model | Keep the closed model for now. Rejected Qwen3-1.7B, prompted and fine-tuned, because it did not reach the mark I set before training; the numbers are in the Week 8 row of `decisions.md`. |

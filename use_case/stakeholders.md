@@ -25,6 +25,7 @@ Use roles, not names. This is a public repo.
 | 9 | GRC consultant | No conversation this week; neither of us had the time. | | Ask her whether every consultant should see every client, and how long assessments may be kept. |
 | 9 | App owner on the business side | Not chosen yet. There are several candidates, and it is still open. | | Choose the owner before prod. They approve prod deploys (#27) and get the on-call question (#29). |
 | 9 | My manager | I showed him a guide I wrote from this course: the steps for building an AI agent and taking it to prod, week by week. | We now use it for new AI agents. Each use case changes the details, but the steps hold as the base. | Keep the guide up to date with Weeks 9 and 10. |
+| 10 | GRC consultant, now also the app owner on the business side | We talked about the tool once the prototype was done. | It is going in the right direction, and with her knowledge and what AI can do it can become a good and useful tool. She defines what the tool has to find for each level. | A weekly session from the start of development in January. She approves prod deploys (#27); agree who is on call (#29). |
 
 ---
 
