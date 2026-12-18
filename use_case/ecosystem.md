@@ -226,9 +226,9 @@ Two more things the probe cannot see:
 | 24 | Models | Is there a model registry or an approval process? | No registry of our own; models are enabled in the project's Model Garden. For prod, Security and the DPO approve in writing. |
 | 25 | Legacy | What must this integrate with, and who owns it? | Nothing. Client documents are uploaded; there is no older system to connect to. |
 | 26 | Legacy | Is it real-time or batch? | Both. The UI answers in real time; the controls are assessed in the background. |
-| 27 | Process | Who approves a deployment? | (from Week 1) Dev deploys automatically from CI. Prod never deploys on its own: one manual approval by the app owner, then the pipeline runs. Cluster-side changes (routing, TLS, NAT) go through the platform team. For this app the owner on the business side is not chosen yet. |
+| 27 | Process | Who approves a deployment? | (from Week 1) Dev deploys automatically from CI. Prod never deploys on its own: one manual approval by the app owner, then the pipeline runs. Cluster-side changes (routing, TLS, NAT) go through the platform team. For this app the owner on the business side is not chosen yet. Update, Week 10: chosen, one of the two GRC consultants. |
 | 28 | Process | What review is required, and how long does it take? | Code review, QA and pipeline tests before every deploy. For prod, written sign-off from Security and the DPO: two or three meetings, about two weeks alongside active development. |
-| 29 | Process | Who is on call for it once it is live? | Not defined. The dev team runs it today, and the handover to the business is not written down. The owner on the business side is not chosen yet. Alerts are planned before prod. |
+| 29 | Process | Who is on call for it once it is live? | Not defined. The dev team runs it today, and the handover to the business is not written down. The owner on the business side is not chosen yet. Alerts are planned before prod. Update, Week 10: the owner is chosen, on-call is still to be agreed with her. |
 | 30 | Process | What is the rollback procedure? | Redeploy the previous image tag (`Recreate`, one copy). Another app here has a rollback job that goes back to the previous Helm revision. |
 
 **Model licence**
