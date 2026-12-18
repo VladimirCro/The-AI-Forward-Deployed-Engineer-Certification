@@ -6,13 +6,13 @@ December 2026. This is the public version. Internal details are left out and peo
 
 **What I built.** A prototype that reads a client's documents and proposes a level for three of the 137 controls. Every proposal shows exact quotes from the documents, and the consultant decides whether to accept it. So far it has only been tried on made-up documents.
 
-**How well it works.** In early November I read 50 of its answers and would accept 26, about half. I know why the other 24 were not good enough, and there is a planned fix for each cause. Most of the fixes still have to be built and measured. The goal is to bring four days down to one, but the saving has not been measured yet. The model would cost about $7 to $25 per client.
+**How well it works.** In early November I read 50 of its answers and would accept 26, about half. I know why the other 24 were not good enough, and there is a planned fix for each cause. Most of the fixes still have to be built and measured. The goal is to bring four days down to one, but the saving has not been measured yet. The model would cost about $7 to $25 per client, and more on longer real documents.
 
-**What I recommend.** Proceed to full development in January. The first full version, with all 137 controls, goes into a pilot with our own consultants by the end of March 2027 at the latest, once it passes our tests and we have client consent and the approval of Security and the data protection officer (DPO). A consultant reviews every answer, because the tool still makes mistakes. Development and improving the answers with the consultants go side by side. We start from the three controls we have and add the others one by one.
+**What I recommend.** Proceed to full development in January. The first full version, with all 137 controls, goes into a pilot with our own consultants by the end of March 2027 at the latest, once it passes our tests and we have client consent and the approval of Security and the data protection officer (DPO). A consultant reviews every answer, because the tool still makes mistakes. Development and improving the answers with the consultants go side by side. We start from the three controls we have and add the others one by one. In January I will agree with the consultant what the tool has to reach before the pilot. If some controls are not ready by the end of March, the pilot starts with the ones that are.
 
 **What I need:**
 
-1. **From my manager:** a decision on which day in January 2027 development starts and how much of my time is set aside for it.
+1. **From my manager:** a decision on which day in January 2027 development starts, and an agreement on the scope, time and people for the March date.
 2. **From the GRC (governance, risk and compliance) consultant:** a regular weekly session from the start of development. She decides what the tool has to find for each level, and we build it in together until the tool rates the way a consultant would. She is also the app owner on the business side.
 3. **From the platform team:** a project and a dev environment in early January, so development does not stay on a laptop.
 4. **From Security and the DPO:** a meeting in January to agree on the application, the steps and the rules for client data.
@@ -50,6 +50,7 @@ Someone who reads only the intranet post would give level 3. The tool proposed 2
 - All documents are made up and short. There were no real client documents and no scans.
 - Only three of the 137 controls were tried.
 - Whether the level itself is right was checked on only a few hand-written examples, so I give no percentage for it.
+- I judged the 50 answers myself, and I built the tool. A consultant has not reviewed all 50.
 - The same case can get a different answer in two runs.
 - There is nothing to compare with: nobody measures how often two consultants would agree on the same level.
 - The time a consultant really saves has not been measured.
@@ -104,7 +105,7 @@ We also need access to finished assessments, with client consent, to check the l
 
 One after another that is about six weeks. If access, network and database run at the same time, it is four to five. The Security and DPO review can run alongside development, but for a pilot by the end of March it has to start right away in January. The pilot will use real client documents, so before it we need passing tests, client consent, and the approval of Security and the DPO. The times come from my three earlier projects on the same platform.
 
-**Still unknown:** how long it takes to get consent from the first clients, how long assessments may be kept, and whether outgoing traffic is scanned.
+**Still unknown:** who is on call once it is live, how long it takes to get consent from the first clients, how long assessments may be kept, and whether outgoing traffic is scanned.
 
 ## How it will run day to day
 
@@ -131,5 +132,7 @@ I have not yet talked to the platform team, Security, the DPO or the database te
 - The list of failures: [`use_case/evals/failures.md`](../../use_case/evals/failures.md)
 - The tests: [`use_case/evals/run.py`](../../use_case/evals/run.py), about 50 minutes. They also need test data that is not in the repository, so ask me for it.
 - The answers for the platform team: [`use_case/deployment.md`](../../use_case/deployment.md), and the full checklist: [`use_case/ecosystem.md`](../../use_case/ecosystem.md)
+
+## Thank you
 
 Thank you to the GRC consultants for their reviews and honest answers, to the project lead for reviewing the data, and to my manager for the support. Thank you also to the platform team, Security, the DPO and the database team: the production plan is based on what I learned with you on earlier projects.
