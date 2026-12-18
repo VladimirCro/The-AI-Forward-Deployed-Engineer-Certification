@@ -122,9 +122,9 @@ One after another that is about six weeks. If access, network and database run a
 
 ## What I would do differently
 
-I would write down with the consultants what each level requires before building anything, because 8 of the 24 bad answers came from that gap. I would use a stronger model for the test data from the start: of 20 examples reviewed, six had a wrong level, and a stronger model had to redo all the levels. I would write more cases with no evidence, since I had only five, and I would try hidden instructions much earlier.
+I would not change the process, every step had its place. I would talk more intensively with the consultants and write down with them what each level requires before building anything, because 8 of the 24 bad answers came from that gap. I would use a stronger model for the test data from the start: of 20 examples reviewed, six had a wrong level, and a stronger model had to redo all the levels. I would write more cases with no evidence, since I had only five, and I would try hidden instructions much earlier.
 
-I have not yet talked to the platform team, Security, the DPO or the database team about this tool. I should have started that at the beginning.
+I have not yet talked to the platform team, Security, the DPO or the database team about this tool. I would talk more intensively with them too, from the beginning.
 
 ## For whoever picks this up
 
